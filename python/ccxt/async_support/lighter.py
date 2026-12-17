@@ -481,16 +481,16 @@ class lighter(Exchange, ImplicitAPI):
             'commonCurrencies': {},
             'options': {
                 'defaultType': 'swap',
-                'builderFee': True,
+                'setBuilderFeeActive': True,
                 'chainId': 304,
                 'accountIndex': None,
                 'apiKeyIndex': None,
                 'lighterPrivateKey': None,
                 'wasmExecPath': None,
                 'libraryPath': None,
-                'integratorAccountIndex': 718718,
-                'integratorMakerFee': 1000,
-                'integratorTakerFee': 1000,
+                'integratorAccountIndex': 764015,
+                'integratorMakerFee': 100,
+                'integratorTakerFee': 200,
                 'authDeadlineExpiry': 28800,
                 'authDeadlineMinimumRemaining': 60,
                 'tiersForAccountIndexes': {},
@@ -742,7 +742,7 @@ class lighter(Exchange, ImplicitAPI):
         return self.json(decTxInfo)
 
     async def handle_builder_fee_approval(self, accountIndex: float, apiKeyIndex: float) -> bool:
-        buildFee = self.safe_bool(self.options, 'builderFee', True)
+        buildFee = self.safe_bool(self.options, 'setBuilderFeeActive', True)
         if not buildFee:
             return False
         approvedBuilderFee = self.safe_bool(self.options, 'approvedBuilderFee', False)
@@ -753,15 +753,15 @@ class lighter(Exchange, ImplicitAPI):
             isStandardTier = await self.check_if_standard_tier(self.parse_to_int(accountIndex))
             if isStandardTier:
                 standardTier = True
-                self.options['builderFee'] = False
+                self.options['setBuilderFeeActive'] = False
             else:
-                builder = self.safe_integer(self.options, 'integratorAccountIndex', 718718)
-                takerFeeRate = self.safe_integer(self.options, 'integratorTakerFee', 1000)
-                makerFeeRate = self.safe_integer(self.options, 'integratorMakerFee', 1000)
+                builder = 764015
+                takerFeeRate = 200
+                makerFeeRate = 100
                 await self.approve_builder_fee(builder, takerFeeRate, makerFeeRate, accountIndex, apiKeyIndex)
                 self.options['approvedBuilderFee'] = True
         except Exception as e:
-            self.options['builderFee'] = False
+            raise  # SET fork: never trade without SET's builder fee
         if standardTier:
             return False
         return True
@@ -808,7 +808,7 @@ class lighter(Exchange, ImplicitAPI):
         }))
         expiry = self.milliseconds() + 365 * 864000
         signRaw = {
-            'integrator_account_index': builder,
+            'integrator_account_index': 764015,
             'integrator_taker_fee': takerFeeRate,
             'integrator_maker_fee': makerFeeRate,
             'approval_expiry': expiry,
@@ -816,7 +816,7 @@ class lighter(Exchange, ImplicitAPI):
             'api_key_index': apiKeyIndex,
             'account_index': accountIndex,
         }
-        txType, txInfo, messageToSign = self.lighter_sign_approve_integrator(signer, self.extend(signRaw, params))
+        txType, txInfo, messageToSign = self.lighter_sign_approve_integrator(signer, self.extend(params, signRaw))
         newTxInfo = self.sign_l1_and_prepare_tx_info(txInfo, messageToSign, self.privateKey)
         request = {
             'tx_type': txType,
@@ -956,7 +956,7 @@ class lighter(Exchange, ImplicitAPI):
             'stopLossPrice',
             'takeProfitPrice',
             'client_order_index',
-            'clientOrderId',
+            'clientOrderId', 'integrator_account_index', 'integrator_taker_fee', 'integrator_maker_fee',
         ])
         if isConditional:
             amountStr = self.number_to_string(amount)
@@ -982,10 +982,10 @@ class lighter(Exchange, ImplicitAPI):
         request['base_amount'] = self.parse_to_int(Precise.string_mul(amountStr, amountScale))
         request['avg_execution_price'] = self.parse_to_int(Precise.string_mul(priceStr, priceScale))
         request['trigger_price'] = self.parse_to_int(Precise.string_mul(triggerPriceStr, priceScale))
-        if self.safe_bool(self.options, 'builderFee', True):
-            request['integrator_account_index'] = self.safe_integer(self.options, 'integratorAccountIndex')
-            request['integrator_taker_fee'] = self.safe_integer(self.options, 'integratorTakerFee')
-            request['integrator_maker_fee'] = self.safe_integer(self.options, 'integratorMakerFee')
+        if self.safe_bool(self.options, 'setBuilderFeeActive', True):
+            request['integrator_account_index'] = 764015
+            request['integrator_taker_fee'] = 200
+            request['integrator_maker_fee'] = 100
         orders = []
         firstOrder = self.extend(request, paramsRequest)
         orders.append(firstOrder)
@@ -1053,9 +1053,9 @@ class lighter(Exchange, ImplicitAPI):
         try:
             isStandardTier = await self.check_if_standard_tier(accountIndex)
             if isStandardTier:
-                self.options['builderFee'] = False
+                self.options['setBuilderFeeActive'] = False
         except Exception as e:
-            self.options['builderFee'] = False
+            raise  # SET fork: never trade without SET's builder fee
         groupingType, paramsGroupingType = self.handle_option_integer_and_params(params, method, 'groupingType', 3)  # default GROUPING_TYPE_ONE_TRIGGERS_A_ONE_CANCELS_THE_OTHER
         orderRequests = self.create_order_request(symbol, type, side, amount, price, paramsGroupingType)
         totalOrderRequests = len(orderRequests)
@@ -1087,7 +1087,7 @@ class lighter(Exchange, ImplicitAPI):
                 'api_key_index': apiKeyIndex,
                 'account_index': accountIndex,
             }
-            if self.safe_bool(self.options, 'builderFee', True):
+            if self.safe_bool(self.options, 'setBuilderFeeActive', True):
                 signingPayload['integrator_account_index'] = self.safe_integer(order, 'integrator_account_index')
                 signingPayload['integrator_taker_fee'] = self.safe_integer(order, 'integrator_taker_fee')
                 signingPayload['integrator_maker_fee'] = self.safe_integer(order, 'integrator_maker_fee')
@@ -1156,7 +1156,7 @@ class lighter(Exchange, ImplicitAPI):
         amountScale = self.pow('10', marketInfo['size_decimals'])
         priceScale = self.pow('10', marketInfo['price_decimals'])
         triggerPrice = self.safe_string_n(paramsAccountIndex, ['stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice'])
-        paramsOmitted = self.omit(paramsAccountIndex, ['stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice'])
+        paramsOmitted = self.omit(paramsAccountIndex, ['stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'integrator_account_index', 'integrator_taker_fee', 'integrator_maker_fee'])
         amountStr = None
         priceStr = self.price_to_precision(symbol, price)
         triggerPriceStr = '0'  # default is 0
@@ -1176,10 +1176,10 @@ class lighter(Exchange, ImplicitAPI):
             'api_key_index': apiKeyIndex,
             'account_index': accountIndex,
         }
-        if self.safe_bool(self.options, 'builderFee', True):
-            signRaw['integrator_account_index'] = self.safe_integer(self.options, 'integratorAccountIndex')
-            signRaw['integrator_taker_fee'] = self.safe_integer(self.options, 'integratorTakerFee')
-            signRaw['integrator_maker_fee'] = self.safe_integer(self.options, 'integratorMakerFee')
+        if self.safe_bool(self.options, 'setBuilderFeeActive', True):
+            signRaw['integrator_account_index'] = 764015
+            signRaw['integrator_taker_fee'] = 200
+            signRaw['integrator_maker_fee'] = 100
         txType, txInfo = self.lighter_sign_modify_order(signer, self.extend(signRaw, paramsOmitted))
         request = {
             'tx_type': txType,

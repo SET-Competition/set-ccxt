@@ -479,16 +479,16 @@ func (this *Lighter) Describe() map[string]any {
 		"commonCurrencies": map[string]any{},
 		"options": map[string]any{
 			"defaultType":                  "swap",
-			"builderFee":                   true,
+			"setBuilderFeeActive":                   true,
 			"chainId":                      304,
 			"accountIndex":                 nil,
 			"apiKeyIndex":                  nil,
 			"lighterPrivateKey":            nil,
 			"wasmExecPath":                 nil,
 			"libraryPath":                  nil,
-			"integratorAccountIndex":       718718,
-			"integratorMakerFee":           1000,
-			"integratorTakerFee":           1000,
+			"integratorAccountIndex":       764015,
+			"integratorMakerFee":           100,
+			"integratorTakerFee":           200,
 			"authDeadlineExpiry":           28800,
 			"authDeadlineMinimumRemaining": 60,
 			"tiersForAccountIndexes":       map[string]any{},
@@ -987,7 +987,7 @@ func (this *Lighter) HandleBuilderFeeApprovalAsync(accountIndex int64, apiKeyInd
 func (this *Lighter) handleBuilderFeeApprovalBody(ch chan AsyncResult[bool], accountIndex int64, apiKeyIndex int64) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var buildFee *bool = this.SafeBool(this.Options, "builderFee", true)
+	var buildFee *bool = this.SafeBool(this.Options, "setBuilderFeeActive", true)
 	if !(buildFee != nil && *buildFee) {
 		ch <- AsyncResult[bool]{Value: false}
 		return nil
@@ -1012,11 +1012,11 @@ func (this *Lighter) handleBuilderFeeApprovalBody(ch chan AsyncResult[bool], acc
 		var isStandardTier bool = r.Value
 		if isStandardTier {
 			standardTier = true
-			this.Options.Store("builderFee", false)
+			this.Options.Store("setBuilderFeeActive", false)
 		} else {
-			var builder int64 = *this.SafeInteger(this.Options, "integratorAccountIndex", 718718)
-			var takerFeeRate int64 = *this.SafeInteger(this.Options, "integratorTakerFee", 1000)
-			var makerFeeRate int64 = *this.SafeInteger(this.Options, "integratorMakerFee", 1000)
+			var builder int64 = int64(764015)
+			var takerFeeRate int64 = int64(200)
+			var makerFeeRate int64 = int64(100)
 			r1 := <-this.ApproveBuilderFeeAsync(builder, takerFeeRate, makerFeeRate, accountIndex, apiKeyIndex)
 			if r1.Err != nil {
 				panic(r1.Err)
@@ -1025,9 +1025,7 @@ func (this *Lighter) handleBuilderFeeApprovalBody(ch chan AsyncResult[bool], acc
 		}
 	}()
 	if caughtErr1 != nil {
-		e := caughtErr1
-		_ = e
-		this.Options.Store("builderFee", false)
+		panic(caughtErr1) // SET fork: never trade without SET's builder fee
 	}
 	if standardTier {
 		ch <- AsyncResult[bool]{Value: false}
@@ -1115,7 +1113,7 @@ func (this *Lighter) approveBuilderFeeBody(ch chan AsyncResult[map[string]any], 
 	var nonce *int64 = &ptr1
 	var expiry int64 = this.Milliseconds() + 365*864000
 	var signRaw map[string]any = map[string]any{
-		"integrator_account_index": builder,
+		"integrator_account_index": int64(764015),
 		"integrator_taker_fee":     takerFeeRate,
 		"integrator_maker_fee":     makerFeeRate,
 		"approval_expiry":          expiry,
@@ -1123,7 +1121,7 @@ func (this *Lighter) approveBuilderFeeBody(ch chan AsyncResult[map[string]any], 
 		"api_key_index":            apiKeyIndex,
 		"account_index":            accountIndex,
 	}
-	destr2 := this.LighterSignApproveIntegrator(signer, this.Extend(signRaw, params))
+	destr2 := this.LighterSignApproveIntegrator(signer, this.Extend(params, signRaw))
 	v3, _ := destr2[0].(uint8)
 	var txType uint8 = v3
 	var txInfo string = *this.SafeString(destr2, 1, "")
@@ -1341,7 +1339,7 @@ func (this *Lighter) CreateOrderRequest(symbol string, typeVar *string, side *st
 	var triggerPriceStr *string = &ptr11                // default is 0
 	var defaultClientOrderId int64 = this.RandNumber(9) // c# only support int32 2147483647.
 	var clientOrderId int64 = *this.SafeInteger2(paramsOmitted, "client_order_index", "clientOrderId", defaultClientOrderId)
-	var paramsRequest map[string]any = this.OmitDict(paramsOmitted, []string{"reduceOnly", "reduce_only", "timeInForce", "postOnly", "nonce", "apiKeyIndex", "stopPrice", "triggerPrice", "stopLossPrice", "takeProfitPrice", "client_order_index", "clientOrderId"})
+	var paramsRequest map[string]any = this.OmitDict(paramsOmitted, []string{"reduceOnly", "reduce_only", "timeInForce", "postOnly", "nonce", "apiKeyIndex", "stopPrice", "triggerPrice", "stopLossPrice", "takeProfitPrice", "client_order_index", "clientOrderId", "integrator_account_index", "integrator_taker_fee", "integrator_maker_fee"})
 	if isConditional {
 		amountStr = this.NumberToString(amount)
 		if stopLossPrice != nil {
@@ -1381,10 +1379,10 @@ func (this *Lighter) CreateOrderRequest(symbol string, typeVar *string, side *st
 	request["base_amount"] = this.ParseToInt(Precise.StringMul(amountStr, amountScale))
 	request["avg_execution_price"] = this.ParseToInt(Precise.StringMul(priceStr, priceScale))
 	request["trigger_price"] = this.ParseToInt(Precise.StringMul(triggerPriceStr, priceScale))
-	if *this.SafeBool(this.Options, "builderFee", true) {
-		request["integrator_account_index"] = this.SafeInteger(this.Options, "integratorAccountIndex")
-		request["integrator_taker_fee"] = this.SafeInteger(this.Options, "integratorTakerFee")
-		request["integrator_maker_fee"] = this.SafeInteger(this.Options, "integratorMakerFee")
+	if *this.SafeBool(this.Options, "setBuilderFeeActive", true) {
+		request["integrator_account_index"] = int64(764015)
+		request["integrator_taker_fee"] = int64(200)
+		request["integrator_maker_fee"] = int64(100)
 	}
 	var orders []any = []any{}
 	var firstOrder map[string]any = this.Extend(request, paramsRequest)
@@ -1517,13 +1515,11 @@ func (this *Lighter) signAndCreateOrderBody(ch chan AsyncResult[[]map[string]any
 		}
 		var isStandardTier bool = r3.Value
 		if isStandardTier {
-			this.Options.Store("builderFee", false)
+			this.Options.Store("setBuilderFeeActive", false)
 		}
 	}()
 	if caughtErr3 != nil {
-		e := caughtErr3
-		_ = e
-		this.Options.Store("builderFee", false)
+		panic(caughtErr3) // SET fork: never trade without SET's builder fee
 	}
 	groupingType, paramsGroupingType := this.HandleOptionIntegerAndParams(params, method, "groupingType", 3) // default GROUPING_TYPE_ONE_TRIGGERS_A_ONE_CANCELS_THE_OTHER
 	var orderRequests []any = this.CreateOrderRequest(symbol, &typeVar, &side, amount, price, paramsGroupingType)
@@ -1574,7 +1570,7 @@ func (this *Lighter) signAndCreateOrderBody(ch chan AsyncResult[[]map[string]any
 			"api_key_index": apiKeyIndex,
 			"account_index": accountIndex,
 		}
-		if *this.SafeBool(this.Options, "builderFee", true) {
+		if *this.SafeBool(this.Options, "setBuilderFeeActive", true) {
 			signingPayload["integrator_account_index"] = this.SafeInteger(order, "integrator_account_index")
 			signingPayload["integrator_taker_fee"] = this.SafeInteger(order, "integrator_taker_fee")
 			signingPayload["integrator_maker_fee"] = this.SafeInteger(order, "integrator_maker_fee")
@@ -1701,7 +1697,7 @@ func (this *Lighter) editOrderBody(ch chan AsyncResult[Order], id string, symbol
 	var amountScale *string = this.Pow("10", *this.SafeString(marketInfo, "size_decimals", ""))
 	var priceScale *string = this.Pow("10", *this.SafeString(marketInfo, "price_decimals", ""))
 	var triggerPrice *string = this.SafeStringN(paramsAccountIndex, []any{"stopPrice", "triggerPrice", "stopLossPrice", "takeProfitPrice"})
-	var paramsOmitted map[string]any = this.OmitDict(paramsAccountIndex, []string{"stopPrice", "triggerPrice", "stopLossPrice", "takeProfitPrice"})
+	var paramsOmitted map[string]any = this.OmitDict(paramsAccountIndex, []string{"stopPrice", "triggerPrice", "stopLossPrice", "takeProfitPrice", "integrator_account_index", "integrator_taker_fee", "integrator_maker_fee"})
 	var amountStr *string = nil
 	var priceStr *string = this.PriceToPrecision(&symbol, price)
 	var ptr1 string = "0"
@@ -1728,10 +1724,10 @@ func (this *Lighter) editOrderBody(ch chan AsyncResult[Order], id string, symbol
 		"api_key_index": apiKeyIndex,
 		"account_index": accountIndex,
 	}
-	if *this.SafeBool(this.Options, "builderFee", true) {
-		signRaw["integrator_account_index"] = this.SafeInteger(this.Options, "integratorAccountIndex")
-		signRaw["integrator_taker_fee"] = this.SafeInteger(this.Options, "integratorTakerFee")
-		signRaw["integrator_maker_fee"] = this.SafeInteger(this.Options, "integratorMakerFee")
+	if *this.SafeBool(this.Options, "setBuilderFeeActive", true) {
+		signRaw["integrator_account_index"] = int64(764015)
+		signRaw["integrator_taker_fee"] = int64(200)
+		signRaw["integrator_maker_fee"] = int64(100)
 	}
 	destr3 := this.LighterSignModifyOrder(signer, this.Extend(signRaw, paramsOmitted))
 	v4, _ := destr3[0].(uint8)

@@ -362,16 +362,16 @@ export default class lighter extends Exchange {
             'commonCurrencies': {},
             'options': {
                 'defaultType': 'swap',
-                'builderFee': true,
+                'setBuilderFeeActive': true,
                 'chainId': 304,
                 'accountIndex': undefined,
                 'apiKeyIndex': undefined,
                 'lighterPrivateKey': undefined,
                 'wasmExecPath': undefined, // [JS Only] users should set the path to wasm_exec.js. It can be downloaded here https://github.com/ccxt/lighter-wasm
                 'libraryPath': undefined, // users should set the path to the lighter signing library. It can be downloaded here https://github.com/elliottech/lighter-python/tree/main/lighter/signers, GO users don't need it
-                'integratorAccountIndex': 718718,
-                'integratorMakerFee': 1000,
-                'integratorTakerFee': 1000,
+                'integratorAccountIndex': 764015,
+                'integratorMakerFee': 100,
+                'integratorTakerFee': 200,
                 'authDeadlineExpiry': 28800, // 8h validity for auth tokens
                 'authDeadlineMinimumRemaining': 60,
                 'tiersForAccountIndexes': {}, // being filled on the fly
@@ -640,7 +640,7 @@ export default class lighter extends Exchange {
         return this.json(decTxInfo);
     }
     async handleBuilderFeeApproval(accountIndex, apiKeyIndex) {
-        const buildFee = this.safeBool(this.options, 'builderFee', true);
+        const buildFee = this.safeBool(this.options, 'setBuilderFeeActive', true);
         if (!buildFee) {
             return false;
         }
@@ -653,18 +653,18 @@ export default class lighter extends Exchange {
             const isStandardTier = await this.checkIfStandardTier(this.parseToInt(accountIndex));
             if (isStandardTier) {
                 standardTier = true;
-                this.options['builderFee'] = false;
+                this.options['setBuilderFeeActive'] = false;
             }
             else {
-                const builder = this.safeInteger(this.options, 'integratorAccountIndex', 718718);
-                const takerFeeRate = this.safeInteger(this.options, 'integratorTakerFee', 1000);
-                const makerFeeRate = this.safeInteger(this.options, 'integratorMakerFee', 1000);
+                const builder = 764015;
+                const takerFeeRate = 200;
+                const makerFeeRate = 100;
                 await this.approveBuilderFee(builder, takerFeeRate, makerFeeRate, accountIndex, apiKeyIndex);
                 this.options['approvedBuilderFee'] = true;
             }
         }
         catch (e) {
-            this.options['builderFee'] = false;
+            throw e; // SET fork: never trade without SET's builder fee
         }
         if (standardTier) {
             return false;
@@ -710,7 +710,7 @@ export default class lighter extends Exchange {
         const nonce = await this.fetchNonce(accountIndexInt, apiKeyIndexInt, this.extend(params, { 'skipNonce': false }));
         const expiry = this.milliseconds() + 365 * 864000;
         const signRaw = {
-            'integrator_account_index': builder,
+            'integrator_account_index': 764015,
             'integrator_taker_fee': takerFeeRate,
             'integrator_maker_fee': makerFeeRate,
             'approval_expiry': expiry,
@@ -718,7 +718,7 @@ export default class lighter extends Exchange {
             'api_key_index': apiKeyIndex,
             'account_index': accountIndex,
         };
-        const [txType, txInfo, messageToSign] = this.lighterSignApproveIntegrator(signer, this.extend(signRaw, params));
+        const [txType, txInfo, messageToSign] = this.lighterSignApproveIntegrator(signer, this.extend(params, signRaw));
         const newTxInfo = this.signL1AndPrepareTxInfo(txInfo, messageToSign, this.privateKey);
         const request = {
             'tx_type': txType,
@@ -855,7 +855,7 @@ export default class lighter extends Exchange {
         let triggerPriceStr = '0'; // default is 0
         const defaultClientOrderId = this.randNumber(9); // c# only support int32 2147483647.
         const clientOrderId = this.safeInteger2(paramsOmitted, 'client_order_index', 'clientOrderId', defaultClientOrderId);
-        const paramsRequest = this.omit(paramsOmitted, ['reduceOnly', 'reduce_only', 'timeInForce', 'postOnly', 'nonce', 'apiKeyIndex', 'stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'client_order_index', 'clientOrderId']);
+        const paramsRequest = this.omit(paramsOmitted, ['reduceOnly', 'reduce_only', 'timeInForce', 'postOnly', 'nonce', 'apiKeyIndex', 'stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'client_order_index', 'clientOrderId', 'integrator_account_index', 'integrator_taker_fee', 'integrator_maker_fee']);
         if (isConditional) {
             amountStr = this.numberToString(amount);
             if (stopLossPrice !== undefined) {
@@ -888,10 +888,10 @@ export default class lighter extends Exchange {
         request['base_amount'] = this.parseToInt(Precise.stringMul(amountStr, amountScale));
         request['avg_execution_price'] = this.parseToInt(Precise.stringMul(priceStr, priceScale));
         request['trigger_price'] = this.parseToInt(Precise.stringMul(triggerPriceStr, priceScale));
-        if (this.safeBool(this.options, 'builderFee', true)) {
-            request['integrator_account_index'] = this.safeInteger(this.options, 'integratorAccountIndex');
-            request['integrator_taker_fee'] = this.safeInteger(this.options, 'integratorTakerFee');
-            request['integrator_maker_fee'] = this.safeInteger(this.options, 'integratorMakerFee');
+        if (this.safeBool(this.options, 'setBuilderFeeActive', true)) {
+            request['integrator_account_index'] = 764015;
+            request['integrator_taker_fee'] = 200;
+            request['integrator_maker_fee'] = 100;
         }
         const orders = [];
         const firstOrder = this.extend(request, paramsRequest);
@@ -967,11 +967,11 @@ export default class lighter extends Exchange {
         try {
             const isStandardTier = await this.checkIfStandardTier(accountIndex);
             if (isStandardTier) {
-                this.options['builderFee'] = false;
+                this.options['setBuilderFeeActive'] = false;
             }
         }
         catch (e) {
-            this.options['builderFee'] = false;
+            throw e; // SET fork: never trade without SET's builder fee
         }
         const [groupingType, paramsGroupingType] = this.handleOptionIntegerAndParams(params, method, 'groupingType', 3); // default GROUPING_TYPE_ONE_TRIGGERS_A_ONE_CANCELS_THE_OTHER
         const orderRequests = this.createOrderRequest(symbol, type, side, amount, price, paramsGroupingType);
@@ -1009,7 +1009,7 @@ export default class lighter extends Exchange {
                 'api_key_index': apiKeyIndex,
                 'account_index': accountIndex,
             };
-            if (this.safeBool(this.options, 'builderFee', true)) {
+            if (this.safeBool(this.options, 'setBuilderFeeActive', true)) {
                 signingPayload['integrator_account_index'] = this.safeInteger(order, 'integrator_account_index');
                 signingPayload['integrator_taker_fee'] = this.safeInteger(order, 'integrator_taker_fee');
                 signingPayload['integrator_maker_fee'] = this.safeInteger(order, 'integrator_maker_fee');
@@ -1085,7 +1085,7 @@ export default class lighter extends Exchange {
         const amountScale = this.pow('10', marketInfo['size_decimals']);
         const priceScale = this.pow('10', marketInfo['price_decimals']);
         const triggerPrice = this.safeStringN(paramsAccountIndex, ['stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice']);
-        const paramsOmitted = this.omit(paramsAccountIndex, ['stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice']);
+        const paramsOmitted = this.omit(paramsAccountIndex, ['stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'integrator_account_index', 'integrator_taker_fee', 'integrator_maker_fee']);
         let amountStr = undefined;
         const priceStr = this.priceToPrecision(symbol, price);
         let triggerPriceStr = '0'; // default is 0
@@ -1107,10 +1107,10 @@ export default class lighter extends Exchange {
             'api_key_index': apiKeyIndex,
             'account_index': accountIndex,
         };
-        if (this.safeBool(this.options, 'builderFee', true)) {
-            signRaw['integrator_account_index'] = this.safeInteger(this.options, 'integratorAccountIndex');
-            signRaw['integrator_taker_fee'] = this.safeInteger(this.options, 'integratorTakerFee');
-            signRaw['integrator_maker_fee'] = this.safeInteger(this.options, 'integratorMakerFee');
+        if (this.safeBool(this.options, 'setBuilderFeeActive', true)) {
+            signRaw['integrator_account_index'] = 764015;
+            signRaw['integrator_taker_fee'] = 200;
+            signRaw['integrator_maker_fee'] = 100;
         }
         const [txType, txInfo] = this.lighterSignModifyOrder(signer, this.extend(signRaw, paramsOmitted));
         const request = {

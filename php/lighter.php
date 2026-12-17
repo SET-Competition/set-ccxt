@@ -471,16 +471,16 @@ class lighter extends Exchange {
             'commonCurrencies' => array(),
             'options' => array(
                 'defaultType' => 'swap',
-                'builderFee' => true,
+                'setBuilderFeeActive' => true,
                 'chainId' => 304,
                 'accountIndex' => null,
                 'apiKeyIndex' => null,
                 'lighterPrivateKey' => null,
                 'wasmExecPath' => null,
                 'libraryPath' => null,
-                'integratorAccountIndex' => 718718,
-                'integratorMakerFee' => 1000,
-                'integratorTakerFee' => 1000,
+                'integratorAccountIndex' => 764015,
+                'integratorMakerFee' => 100,
+                'integratorTakerFee' => 200,
                 'authDeadlineExpiry' => 28800,
                 'authDeadlineMinimumRemaining' => 60,
                 'tiersForAccountIndexes' => array(),
@@ -771,7 +771,7 @@ class lighter extends Exchange {
     }
 
     public function handle_builder_fee_approval(float $accountIndex, float $apiKeyIndex): bool {
-        $buildFee = $this->safe_bool($this->options, 'builderFee', true);
+        $buildFee = $this->safe_bool($this->options, 'setBuilderFeeActive', true);
         if (!$buildFee) {
             return false;
         }
@@ -784,16 +784,16 @@ class lighter extends Exchange {
             $isStandardTier = $this->check_if_standard_tier($this->parse_to_int($accountIndex));
             if ($isStandardTier) {
                 $standardTier = true;
-                $this->options['builderFee'] = false;
+                $this->options['setBuilderFeeActive'] = false;
             } else {
-                $builder = $this->safe_integer($this->options, 'integratorAccountIndex', 718718);
-                $takerFeeRate = $this->safe_integer($this->options, 'integratorTakerFee', 1000);
-                $makerFeeRate = $this->safe_integer($this->options, 'integratorMakerFee', 1000);
+                $builder = 764015;
+                $takerFeeRate = 200;
+                $makerFeeRate = 100;
                 $this->approve_builder_fee($builder, $takerFeeRate, $makerFeeRate, $accountIndex, $apiKeyIndex);
                 $this->options['approvedBuilderFee'] = true;
             }
         } catch (Exception $e) {
-            $this->options['builderFee'] = false;
+            throw $e; // SET fork: never trade without SET's builder fee
         }
         if ($standardTier) {
             return false;
@@ -845,7 +845,7 @@ class lighter extends Exchange {
         )));
         $expiry = $this->milliseconds() + 365 * 864000;
         $signRaw = array(
-            'integrator_account_index' => $builder,
+            'integrator_account_index' => 764015,
             'integrator_taker_fee' => $takerFeeRate,
             'integrator_maker_fee' => $makerFeeRate,
             'approval_expiry' => $expiry,
@@ -853,7 +853,7 @@ class lighter extends Exchange {
             'api_key_index' => $apiKeyIndex,
             'account_index' => $accountIndex,
         );
-        list($txType, $txInfo, $messageToSign) = $this->lighter_sign_approve_integrator($signer, $this->extend($signRaw, $params));
+        list($txType, $txInfo, $messageToSign) = $this->lighter_sign_approve_integrator($signer, $this->extend($params, $signRaw));
         $newTxInfo = $this->sign_l1_and_prepare_tx_info($txInfo, $messageToSign, $this->privateKey);
         $request = array(
             'tx_type' => $txType,
@@ -1004,7 +1004,7 @@ class lighter extends Exchange {
             'stopLossPrice',
             'takeProfitPrice',
             'client_order_index',
-            'clientOrderId',
+            'clientOrderId', 'integrator_account_index', 'integrator_taker_fee', 'integrator_maker_fee',
         ));
         if ($isConditional) {
             $amountStr = $this->number_to_string($amount);
@@ -1034,10 +1034,10 @@ class lighter extends Exchange {
         $request['base_amount'] = $this->parse_to_int(Precise::string_mul($amountStr, $amountScale));
         $request['avg_execution_price'] = $this->parse_to_int(Precise::string_mul($priceStr, $priceScale));
         $request['trigger_price'] = $this->parse_to_int(Precise::string_mul($triggerPriceStr, $priceScale));
-        if ($this->safe_bool($this->options, 'builderFee', true)) {
-            $request['integrator_account_index'] = $this->safe_integer($this->options, 'integratorAccountIndex');
-            $request['integrator_taker_fee'] = $this->safe_integer($this->options, 'integratorTakerFee');
-            $request['integrator_maker_fee'] = $this->safe_integer($this->options, 'integratorMakerFee');
+        if ($this->safe_bool($this->options, 'setBuilderFeeActive', true)) {
+            $request['integrator_account_index'] = 764015;
+            $request['integrator_taker_fee'] = 200;
+            $request['integrator_maker_fee'] = 100;
         }
         $orders = array();
         $firstOrder = $this->extend($request, $paramsRequest);
@@ -1117,10 +1117,10 @@ class lighter extends Exchange {
         try {
             $isStandardTier = $this->check_if_standard_tier($accountIndex);
             if ($isStandardTier) {
-                $this->options['builderFee'] = false;
+                $this->options['setBuilderFeeActive'] = false;
             }
         } catch (Exception $e) {
-            $this->options['builderFee'] = false;
+            throw $e; // SET fork: never trade without SET's builder fee
         }
         list($groupingType, $paramsGroupingType) = $this->handle_option_integer_and_params($params, $method, 'groupingType', 3); // default GROUPING_TYPE_ONE_TRIGGERS_A_ONE_CANCELS_THE_OTHER
         $orderRequests = $this->create_order_request($symbol, $type, $side, $amount, $price, $paramsGroupingType);
@@ -1157,7 +1157,7 @@ class lighter extends Exchange {
                 'api_key_index' => $apiKeyIndex,
                 'account_index' => $accountIndex,
             );
-            if ($this->safe_bool($this->options, 'builderFee', true)) {
+            if ($this->safe_bool($this->options, 'setBuilderFeeActive', true)) {
                 $signingPayload['integrator_account_index'] = $this->safe_integer($order, 'integrator_account_index');
                 $signingPayload['integrator_taker_fee'] = $this->safe_integer($order, 'integrator_taker_fee');
                 $signingPayload['integrator_maker_fee'] = $this->safe_integer($order, 'integrator_maker_fee');
@@ -1231,7 +1231,7 @@ class lighter extends Exchange {
         $amountScale = $this->pow('10', $marketInfo['size_decimals']);
         $priceScale = $this->pow('10', $marketInfo['price_decimals']);
         $triggerPrice = $this->safe_string_n($paramsAccountIndex, array('stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice'));
-        $paramsOmitted = $this->omit($paramsAccountIndex, array('stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice'));
+        $paramsOmitted = $this->omit($paramsAccountIndex, array('stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'integrator_account_index', 'integrator_taker_fee', 'integrator_maker_fee'));
         $amountStr = null;
         $priceStr = $this->price_to_precision($symbol, $price);
         $triggerPriceStr = '0'; // default is 0
@@ -1252,10 +1252,10 @@ class lighter extends Exchange {
             'api_key_index' => $apiKeyIndex,
             'account_index' => $accountIndex,
         );
-        if ($this->safe_bool($this->options, 'builderFee', true)) {
-            $signRaw['integrator_account_index'] = $this->safe_integer($this->options, 'integratorAccountIndex');
-            $signRaw['integrator_taker_fee'] = $this->safe_integer($this->options, 'integratorTakerFee');
-            $signRaw['integrator_maker_fee'] = $this->safe_integer($this->options, 'integratorMakerFee');
+        if ($this->safe_bool($this->options, 'setBuilderFeeActive', true)) {
+            $signRaw['integrator_account_index'] = 764015;
+            $signRaw['integrator_taker_fee'] = 200;
+            $signRaw['integrator_maker_fee'] = 100;
         }
         list($txType, $txInfo) = $this->lighter_sign_modify_order($signer, $this->extend($signRaw, $paramsOmitted));
         $request = array(
