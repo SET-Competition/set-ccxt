@@ -12,6 +12,7 @@ Every other exchange and feature is unchanged upstream ccxt.
 | Rate | 10 bps, or whatever the options say | 2 bps taker, 1 bp maker, fixed |
 | `builderFee: False` | turns the fee off | ignored |
 | `integrator_*` in order params | override the fee | stripped |
+| Approval rates | whatever is passed | 2 bps / 1 bp, whatever is passed |
 | Approval fails | silently trades with no fee | raises an error |
 
 The first order (or `preLoadLighterLibrary()`) approves SET as integrator once, signed with the wallet
@@ -25,9 +26,11 @@ Java, Rust. Websocket (`ccxt.pro`) trading uses the same code.
 ## Install (Python)
 
 ```bash
-pip install --force-reinstall "https://github.com/SET-Competition/set-ccxt/releases/download/v4.5.98-set.1/ccxt-4.5.98+set.1-py3-none-any.whl"
-pip show ccxt   # Version: 4.5.98+set.1
+pip install --force-reinstall "https://github.com/SET-Competition/set-ccxt/releases/download/v4.5.98-set.2/ccxt-4.5.98+set.2-py3-none-any.whl"
+pip show ccxt   # Version: 4.5.98+set.2
 ```
+
+**Never run `pip install -U ccxt` (or let another package upgrade ccxt).** That replaces this fork with upstream ccxt, which sends a 0.1% builder fee to ccxt's own account (718718) instead of SET. Pin the wheel URL above in your requirements file, and check `pip show ccxt` still says `+set`.
 
 Then use it exactly like ccxt — see ccxt's
 [Lighter guide](https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-lighter-exchange-in-ccxt):

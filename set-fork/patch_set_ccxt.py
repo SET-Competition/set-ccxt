@@ -10,7 +10,7 @@ layout fails loudly instead of being half-patched. Re-run after every upstream m
 What it changes, in every language ccxt ships (TS, JS, Python sync+async, PHP
 sync+async, C#, Go, Java, Rust):
   1. Every order, grouped order, edit and approval carries SET's account (764015)
-     at SET's rates (taker 2 bps, maker 1 bp). Options can't change them.
+     at SET's rates (taker 2 bps, maker 1 bp). Options and arguments can't change them.
   2. Caller params can't override the integrator fields
      (create_order / edit_order / approve_builder_fee).
   3. The fee can't be switched off: the public `builderFee` option is ignored
@@ -108,6 +108,11 @@ def patch(path, lang):
     # approve_builder_fee(builder, ...) always approves SET, whatever `builder` is passed.
     text = sub(text, r"((['\"])integrator_account_index\2(?:\.to_string\(\))?\s*(?::|=>|,)\s*(?:Value::from\()?)\$?builder\b",
                rf"\g<1>{lit(lang, SET_INDEX)}", 1, "approve builder", path)
+    # ...at SET's rates, whatever rates are passed (no approving SET at 0/0).
+    for key, var, value in (("integrator_taker_fee", "takerFeeRate", TAKER),
+                            ("integrator_maker_fee", "makerFeeRate", MAKER)):
+        text = sub(text, rf"((['\"]){key}\2(?:\.to_string\(\))?\s*(?::|=>|,)\s*(?:Value::from\()?)\$?{var}\b",
+                   rf"\g<1>{lit(lang, value)}", 1, f"approve {key}", path)
 
     # 2. Caller params can't override the integrator fields.
     text = sub(text, r"(paramsRequest\b[^=\n]*=\s*(?:this|self|\$this)(?:\.|->)[oO]mit[^;]*?(['\"])clientOrderId\2)",

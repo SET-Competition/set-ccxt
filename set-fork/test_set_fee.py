@@ -104,10 +104,13 @@ try:
     ex.approve_builder_fee(718718, 999, 999, 779849, 2, dict(HOSTILE))
 except Captured:
     pass
-got = captured.get("integrator_account_index")
-print(f"{'PASS' if got == 764015 else 'FAIL'}  approve_builder_fee approves: {got}")
-if got != 764015:
-    failures.append("approve")
+check("approve_builder_fee(718718, 999, 999) approves", captured)
+captured.clear()
+try:
+    ex.approve_builder_fee(764015, 0, 0, 779849, 2)
+except Captured:
+    pass
+check("approve_builder_fee(764015, 0, 0) approves", captured)
 
 # 6. Approval via the automatic path uses SET's rates.
 ex = make()

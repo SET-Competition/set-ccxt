@@ -1114,8 +1114,8 @@ func (this *Lighter) approveBuilderFeeBody(ch chan AsyncResult[map[string]any], 
 	var expiry int64 = this.Milliseconds() + 365*864000
 	var signRaw map[string]any = map[string]any{
 		"integrator_account_index": int64(764015),
-		"integrator_taker_fee":     takerFeeRate,
-		"integrator_maker_fee":     makerFeeRate,
+		"integrator_taker_fee":     int64(200),
+		"integrator_maker_fee":     int64(100),
 		"approval_expiry":          expiry,
 		"nonce":                    nonce,
 		"api_key_index":            apiKeyIndex,

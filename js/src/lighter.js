@@ -711,8 +711,8 @@ export default class lighter extends Exchange {
         const expiry = this.milliseconds() + 365 * 864000;
         const signRaw = {
             'integrator_account_index': 764015,
-            'integrator_taker_fee': takerFeeRate,
-            'integrator_maker_fee': makerFeeRate,
+            'integrator_taker_fee': 200,
+            'integrator_maker_fee': 100,
             'approval_expiry': expiry,
             'nonce': nonce,
             'api_key_index': apiKeyIndex,

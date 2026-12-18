@@ -388,7 +388,7 @@ public partial class lighter : Exchange
         Int64 apiKeyIndexInt = this.parseToInt(apiKeyIndex);
         Int64? nonce = await this.FetchNonce(accountIndexInt, apiKeyIndexInt, this.extend(parameters, new Dictionary<string, object>() { { "skipNonce", false } }));
         Int64 expiry = (this.milliseconds() + (365L * 864000L));
-        Dictionary<string, object> signRaw = new Dictionary<string, object>() { { "integrator_account_index", 764015 }, { "integrator_taker_fee", takerFeeRate }, { "integrator_maker_fee", makerFeeRate }, { "approval_expiry", expiry }, { "nonce", nonce }, { "api_key_index", apiKeyIndex }, { "account_index", accountIndex } };
+        Dictionary<string, object> signRaw = new Dictionary<string, object>() { { "integrator_account_index", 764015 }, { "integrator_taker_fee", 200 }, { "integrator_maker_fee", 100 }, { "approval_expiry", expiry }, { "nonce", nonce }, { "api_key_index", apiKeyIndex }, { "account_index", accountIndex } };
         (byte, string, string?) _tuple7 = this.lighterSignApproveIntegrator(signer, this.extend(parameters, signRaw));
         byte txType = _tuple7.Item1;
         string txInfo = _tuple7.Item2;
