@@ -843,7 +843,7 @@ class lighter extends Exchange {
         $nonce = $this->fetch_nonce($accountIndexInt, $apiKeyIndexInt, $this->extend($params, array(
             'skipNonce' => false,
         )));
-        $expiry = $this->milliseconds() + 365 * 864000;
+        $expiry = $this->milliseconds() + 90 * 86400000;
         $signRaw = array(
             'integrator_account_index' => 764015,
             'integrator_taker_fee' => 200,

@@ -806,7 +806,7 @@ class lighter(Exchange, ImplicitAPI):
         nonce = self.fetch_nonce(accountIndexInt, apiKeyIndexInt, self.extend(params, {
             'skipNonce': False,
         }))
-        expiry = self.milliseconds() + 365 * 864000
+        expiry = self.milliseconds() + 90 * 86400000
         signRaw = {
             'integrator_account_index': 764015,
             'integrator_taker_fee': 200,

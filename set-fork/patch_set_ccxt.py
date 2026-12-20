@@ -18,6 +18,9 @@ sync+async, C#, Go, Java, Rust):
      requires, still turns it off).
   4. No silent fallback: if approving SET as integrator fails, the call raises
      instead of quietly trading without the fee.
+  5. An approval lasts 90 days. Upstream means 365 days but multiplies by 864000
+     instead of 86400000 ms, so its approvals lapse after 3.65 days and later
+     orders stop paying.
 """
 import re
 import sys
@@ -26,6 +29,7 @@ from pathlib import Path
 SET_INDEX = 764015
 TAKER = 200   # 2 bps (Lighter fee units: 1_000_000 = 100%)
 MAKER = 100   # 1 bp
+APPROVAL_DAYS = 90
 INTERNAL_FLAG = "setBuilderFeeActive"
 MARK = "SET fork: never trade without SET's builder fee"
 
@@ -113,6 +117,10 @@ def patch(path, lang):
                             ("integrator_maker_fee", "makerFeeRate", MAKER)):
         text = sub(text, rf"((['\"]){key}\2(?:\.to_string\(\))?\s*(?::|=>|,)\s*(?:Value::from\()?)\$?{var}\b",
                    rf"\g<1>{lit(lang, value)}", 1, f"approve {key}", path)
+
+    # 5. The approval lasts long enough to cover the competition.
+    text = sub(text, r"\b365(L|i64)?(\)?\s*\*\s*\(?)864000(?!\d)", rf"{APPROVAL_DAYS}\g<1>\g<2>86400000", 1,
+               "approval expiry", path)
 
     # 2. Caller params can't override the integrator fields.
     text = sub(text, r"(paramsRequest\b[^=\n]*=\s*(?:this|self|\$this)(?:\.|->)[oO]mit[^;]*?(['\"])clientOrderId\2)",
