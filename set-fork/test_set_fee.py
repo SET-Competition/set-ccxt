@@ -123,6 +123,11 @@ try:
 except Captured:
     check("automatic approval payload", captured)
 
+days = (captured["approval_expiry"] - ex.milliseconds()) / 86400000
+print(f"{'PASS' if 89.9 < days < 90.1 else 'FAIL'}  approval lasts {days:.1f} days")
+if not 89.9 < days < 90.1:
+    failures.append("approval expiry")
+
 # 7. A failed approval raises instead of silently trading fee-free.
 ex = make()
 def boom(*a, **k):

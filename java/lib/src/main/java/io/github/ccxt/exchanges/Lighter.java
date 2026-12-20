@@ -428,7 +428,7 @@ public class Lighter extends LighterApi {
         Map<String, Object> _m0 = new HashMap<String, Object>();
         _m0.put("skipNonce", false);
         Long nonce = (this.fetchNonce(accountIndexInt, apiKeyIndexInt, this.extend(parameters, _m0))).join();
-        Long expiry = Long.valueOf((java.util.Objects.requireNonNullElse(this.milliseconds(), 0L).longValue() + (365L * 864000L)));
+        Long expiry = Long.valueOf((java.util.Objects.requireNonNullElse(this.milliseconds(), 0L).longValue() + (90L * 86400000L)));
         Map<String, Object> signRaw = new HashMap<String, Object>();
         signRaw.put("integrator_account_index", 764015L);
         signRaw.put("integrator_taker_fee", 200L);

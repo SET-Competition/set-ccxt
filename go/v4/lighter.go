@@ -1111,7 +1111,7 @@ func (this *Lighter) approveBuilderFeeBody(ch chan AsyncResult[map[string]any], 
 	}
 	var ptr1 int64 = r1.Value
 	var nonce *int64 = &ptr1
-	var expiry int64 = this.Milliseconds() + 365*864000
+	var expiry int64 = this.Milliseconds() + 90*86400000
 	var signRaw map[string]any = map[string]any{
 		"integrator_account_index": int64(764015),
 		"integrator_taker_fee":     int64(200),

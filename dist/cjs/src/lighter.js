@@ -707,7 +707,7 @@ class lighter extends lighter$1["default"] {
         const accountIndexInt = this.parseToInt(accountIndex);
         const apiKeyIndexInt = this.parseToInt(apiKeyIndex);
         const nonce = await this.fetchNonce(accountIndexInt, apiKeyIndexInt, this.extend(params, { 'skipNonce': false }));
-        const expiry = this.milliseconds() + 365 * 864000;
+        const expiry = this.milliseconds() + 90 * 86400000;
         const signRaw = {
             'integrator_account_index': 764015,
             'integrator_taker_fee': 200,
